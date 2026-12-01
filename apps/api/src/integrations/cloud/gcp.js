@@ -7,7 +7,7 @@
 //     "type": "service_account",
 //     "project_id": "...",
 //     "private_key_id": "...",
-//     "private_key": "-----BEGIN PRIVATE KEY-----\n...",
+//     "private_key": "<chave privada em PEM>",
 //     "client_email": "...@...iam.gserviceaccount.com",
 //     "client_id": "...",
 //     "auth_uri": "...",

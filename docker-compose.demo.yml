@@ -53,7 +53,7 @@ services:
   # Popula o Zabbix com hosts realistas (13-17). É idempotente e roda também
   # no reset diário. Repete a tentativa até o Zabbix-web/DB ficarem prontos.
   zabbix-seed:
-    image: node:20-alpine
+    image: node:22-alpine
     container_name: bagre-zabbix-seed
     restart: "no"
     depends_on:
