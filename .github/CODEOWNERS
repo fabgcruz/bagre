@@ -1,0 +1,4 @@
+# O mantenedor é marcado automaticamente como revisor em todo PR.
+# Áreas mais sensíveis (workflows, lockfiles, Dockerfiles, autenticação,
+# schema do banco) estão cobertas por esta regra — revise com atenção redobrada.
+*   @fabgcruz
