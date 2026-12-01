@@ -1,0 +1,128 @@
+name: Security
+
+# Verificações de segurança em todo PR (inclusive de forks) e no main:
+#   - dependency-review: bloqueia PR que adiciona dependência com vuln alta/crítica
+#   - osv-scanner: compara vulns antes/depois do PR (falha só se o PR piorar)
+#   - CodeQL: análise estática do JavaScript e dos próprios workflows
+#   - Trivy: scan das imagens Docker (falha em vuln crítica que já tem correção)
+#
+# Todas as actions são fixadas por hash de commit (não por tag) para que uma
+# tag sequestrada não injete código no CI. O dependabot atualiza os hashes.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 6 * * 1' # segunda, 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  osv-pr:
+    name: OSV (PR)
+    if: github.event_name == 'pull_request'
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      upload-sarif: false
+      scan-args: |-
+        --lockfile=apps/api/package-lock.json
+        --lockfile=apps/web/package-lock.json
+        --lockfile=apps/mcp/package-lock.json
+
+  osv-main:
+    name: OSV (main)
+    if: github.event_name != 'pull_request'
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      # No main o objetivo é registrar no painel Security, não quebrar o push.
+      fail-on-vuln: false
+      scan-args: |-
+        --lockfile=apps/api/package-lock.json
+        --lockfile=apps/web/package-lock.json
+        --lockfile=apps/mcp/package-lock.json
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - '**/*.test.js'
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+
+  trivy-image:
+    name: Trivy (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: bagre-api
+            context: apps/api
+          - image: bagre-web
+            context: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build (sem push)
+        run: docker build -t ${{ matrix.image }}:scan ${{ matrix.context }}
+      # v0.36.0 é posterior ao incidente de março/2026 em que tags antigas do
+      # trivy-action foram republicadas com código malicioso. Mantenha por hash.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ matrix.image }}:scan
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: .trivyignore
+          format: table
+        env:
+          # Fallback quando o mirror padrão (mirror.gcr.io) estoura cota.
+          TRIVY_DB_REPOSITORY: mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2

@@ -1,0 +1,7 @@
+# Exceções do scan Trivy. Toda entrada precisa de justificativa e prazo (exp:).
+# Ao expirar, o Trivy volta a falhar e a exceção precisa ser revista.
+
+# cross-spawn no npm embutido na imagem oficial do Node (não é dependência da
+# API). A falha é injeção de comando só no Windows; a imagem roda Linux.
+# Sai quando a imagem node:22 trouxer npm com cross-spawn >= 7.1.0.
+CVE-2026-137199 exp:2027-03-01
