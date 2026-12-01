@@ -2,18 +2,11 @@
 //
 // Auth: Service Account JSON key (padrão para integrações externas).
 // Credenciais JSON aceita o conteúdo bruto do arquivo de chave do
-// service account — o mesmo JSON baixado do console:
-//   {
-//     "type": "service_account",
-//     "project_id": "...",
-//     "private_key_id": "...",
-//     "private_key": "<chave privada em PEM>",
-//     "client_email": "...@...iam.gserviceaccount.com",
-//     "client_id": "...",
-//     "auth_uri": "...",
-//     "token_uri": "https://oauth2.googleapis.com/token",
-//     ...
-//   }
+// service account — o mesmo JSON baixado do console (IAM → Service Accounts
+// → Keys → Add key → JSON). Os campos usados são `client_email`,
+// `private_key` (PEM) e `token_uri`; o restante é ignorado.
+// (Sem exemplo literal aqui de propósito: o formato do JSON dispara
+// os detectores de segredo do CI.)
 //
 // O `project_id` do GCP vem do campo `scope` da CloudAccount, podendo
 // diferir do project_id do JSON (a service account de um projeto X pode

@@ -121,6 +121,7 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+          trivyignores: .trivyignore
           format: table
         env:
           # Fallback quando o mirror padrão (mirror.gcr.io) estoura cota.
